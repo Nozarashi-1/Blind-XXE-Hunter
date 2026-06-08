@@ -54,12 +54,11 @@ def load_config(path):
     if not path:
         return cfg
     try:
-        import yaml  # optional
+        import yaml  
         with open(path) as f:
             data = yaml.safe_load(f) or {}
         cfg.update({k: v for k, v in data.items() if v is not None})
     except ImportError:
-        # minimal YAML-ish fallback so the tool runs without PyYAML
         try:
             with open(path) as f:
                 for line in f:
@@ -115,7 +114,7 @@ def main():
     storage = Storage(cfg["db_path"], max_hits=int(cfg["max_hits"]))
     registry = ProbeRegistry()
 
-    # public HTTP catcher
+    
     catcher = build_catcher(storage, cfg, registry)
     catcher_thread = ServerThread(
         catcher, cfg["catcher_host"], int(cfg["catcher_port"]))
@@ -123,7 +122,7 @@ def main():
     print(f"[http] catcher  : http://{cfg['catcher_host']}:"
           f"{cfg['catcher_port']}  (callbacks + .dtd)")
 
-    # DNS catcher
+    
     dns = None
     if cfg["dns_enabled"]:
         dns = DNSListener(
@@ -131,7 +130,7 @@ def main():
             cfg["public_ip"], cfg["callback_domain"])
         dns.start()
 
-    # private admin dashboard
+    
     admin = build_admin(storage, cfg, registry)
     admin_thread = ServerThread(
         admin, cfg["admin_host"], int(cfg["admin_port"]))
