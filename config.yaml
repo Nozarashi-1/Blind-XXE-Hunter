@@ -1,0 +1,46 @@
+# ───────────────────────────────────────────────────────────────
+#  Blind XXE Hunter — configuration
+# ───────────────────────────────────────────────────────────────
+
+# The domain that targets will call back to.
+# Local testing:  use "localhost" or your machine's LAN IP.
+# Internet:       use a domain whose wildcard (*.xxe.example.com)
+#                 and A-record point at this server's public IP.
+callback_domain: "localhost"
+
+# Public IP this server should advertise in DNS answers.
+# For local testing leave "127.0.0.1".
+# On a VPS, set this to the VPS public IP (the DNS responder
+# hands this back so HTTP callbacks land here too).
+public_ip: "127.0.0.1"
+
+# ── Public catcher (must be reachable by the TARGET) ──
+# Catches HTTP callbacks and serves generated .dtd files.
+# On a VPS bind 0.0.0.0; port 80 needs root/CAP_NET_BIND_SERVICE.
+catcher_host: "0.0.0.0"
+catcher_port: 8888
+
+# ── DNS responder (catches DNS-only callbacks) ──
+# Needs UDP/53 + root for real internet use. Disable if you
+# only care about HTTP callbacks.
+dns_enabled: true
+dns_host: "0.0.0.0"
+dns_port: 53
+
+# ── Admin dashboard (KEEP ON LOCALHOST) ──
+# Your private console. Never expose this to the internet.
+admin_host: "127.0.0.1"
+admin_port: 8000
+
+# Optional shared secret appended to the dashboard URL
+# (?token=...) so a bound-to-LAN dashboard isn't wide open.
+admin_token: ""
+
+# Optional webhook (Slack/Discord/generic) fired on every new hit.
+webhook_url: ""
+
+# SQLite database file for stored callbacks.
+db_path: "hits.db"
+
+# Cap on stored callbacks (oldest pruned beyond this).
+max_hits: 1000

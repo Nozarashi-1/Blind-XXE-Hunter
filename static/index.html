@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BLIND XXE HUNTER</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="scanlines"></div>
+<div class="grid-bg"></div>
+<div class="vignette"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="hexicon">&#x2B22;</span>
+    <h1 class="glitch" data-text="BLIND XXE HUNTER">BLIND XXE HUNTER</h1>
+  </div>
+  <div class="status">
+    <span class="dot"></span>
+    <span id="status-text">LISTENER ONLINE</span>
+    <span class="sep">//</span>
+    <span id="domain-text">localhost</span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="feed">&#9656; CALLBACK_FEED</button>
+  <button class="tab" data-tab="gen">&#9656; PAYLOAD_FORGE</button>
+  <button class="tab" data-tab="intel">&#9656; INTEL</button>
+</nav>
+
+<main>
+  <!-- ─── FEED ─── -->
+  <section class="panel active" id="panel-feed">
+    <div class="stats">
+      <div class="stat"><div class="stat-num" id="s-total">0</div><div class="stat-lbl">TOTAL</div></div>
+      <div class="stat dns"><div class="stat-num" id="s-dns">0</div><div class="stat-lbl">DNS</div></div>
+      <div class="stat http"><div class="stat-num" id="s-http">0</div><div class="stat-lbl">HTTP EXFIL</div></div>
+      <div class="stat dtd"><div class="stat-num" id="s-dtd">0</div><div class="stat-lbl">DTD FETCH</div></div>
+      <div class="stat"><div class="stat-num" id="s-probes">0</div><div class="stat-lbl">PROBES HIT</div></div>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="filter" placeholder="&gt; filter by ip / probe / path / data ...">
+      <button class="btn ghost" id="btn-refresh">&#8635; REFRESH</button>
+      <button class="btn danger" id="btn-clear">&#10005; PURGE</button>
+      <label class="auto"><input type="checkbox" id="autopoll" checked> LIVE</label>
+    </div>
+
+    <div class="feed-wrap">
+      <table class="feed">
+        <thead><tr>
+          <th>TIME</th><th>PROTO</th><th>SOURCE</th><th>PROBE</th><th>QUERY / PATH</th><th>EXFIL</th><th></th>
+        </tr></thead>
+        <tbody id="feed-body"></tbody>
+      </table>
+      <div class="empty" id="empty">// no callbacks yet — deploy a payload and wait //</div>
+    </div>
+  </section>
+
+  <!-- ─── GENERATOR ─── -->
+  <section class="panel" id="panel-gen">
+    <div class="forge">
+      <div class="forge-left">
+        <div class="field-label">PAYLOAD VECTOR</div>
+        <div class="ptypes" id="ptypes"></div>
+
+        <div class="inputs">
+          <label>PROBE ID</label>
+          <input type="text" id="probe-id" value="probe-001">
+          <label>TARGET FILE <span class="hint">(file-read / svg / office)</span></label>
+          <input type="text" id="target-file" value="/etc/passwd">
+          <label>FILE WRAPPER <span class="hint">(multi-line / binary exfil)</span></label>
+          <select id="wrapper"></select>
+          <label>SSRF URL <span class="hint">(ssrf vector)</span></label>
+          <input type="text" id="ssrf-url" value="http://169.254.169.254/latest/meta-data/">
+          <div id="office-opts" style="display:none">
+            <label>OFFICE INJECT PART</label>
+            <select id="office-part"></select>
+          </div>
+        </div>
+        <button class="btn primary big" id="btn-gen">&#9889; FORGE PAYLOAD</button>
+        <div class="note" id="gen-note">// select a vector to begin //</div>
+      </div>
+
+      <div class="forge-right">
+        <div class="code-head"><span>INJECT &#8594; XML BODY</span><button class="btn micro" data-copy="out-payload">COPY</button></div>
+        <pre class="code" id="out-payload">// awaiting forge //</pre>
+
+        <div class="code-head" id="dtd-head" style="display:none"><span>HOST &#8594; .dtd FILE</span><button class="btn micro" data-copy="out-dtd">COPY</button></div>
+        <pre class="code" id="out-dtd" style="display:none"></pre>
+        <div class="dtd-tip" id="dtd-tip" style="display:none"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── INTEL ─── -->
+  <section class="panel" id="panel-intel">
+    <div class="intel-grid">
+      <div class="intel-card">
+        <h3>// WHEN TO USE WHICH</h3>
+        <table class="intel-table">
+          <tr><td>XML body, DOCTYPE allowed</td><td><span class="tag">basic-dtd</span></td></tr>
+          <tr><td>Read &amp; exfil server files</td><td><span class="tag">file-read</span></td></tr>
+          <tr><td>Hit cloud metadata / internal</td><td><span class="tag">ssrf</span></td></tr>
+          <tr><td>General entities filtered</td><td><span class="tag">parameter</span></td></tr>
+          <tr><td>DOCTYPE stripped by WAF</td><td><span class="tag">xinclude</span></td></tr>
+          <tr><td>Image / import upload</td><td><span class="tag">svg</span></td></tr>
+          <tr><td>'&lt;!DOCTYPE' string-filtered</td><td><span class="tag">utf16</span></td></tr>
+        </table>
+      </div>
+      <div class="intel-card">
+        <h3>// HIGH-VALUE TARGETS</h3>
+        <div class="chips">
+          <span class="chip">/etc/passwd</span><span class="chip">/etc/hostname</span>
+          <span class="chip">/proc/self/environ</span><span class="chip">~/.ssh/id_rsa</span>
+          <span class="chip">169.254.169.254</span><span class="chip">metadata.google.internal</span>
+          <span class="chip">file:///etc/hostname</span><span class="chip">C:\Windows\win.ini</span>
+        </div>
+      </div>
+      <div class="intel-card wide">
+        <h3>// PARSER SUPPORT MATRIX</h3>
+        <table class="intel-table">
+          <tr><th>PARSER</th><th>OOB</th><th>NOTE</th></tr>
+          <tr><td>libxml2 (PHP/Python)</td><td class="ok">FULL</td><td>external entities often on by default</td></tr>
+          <tr><td>Xerces (Java)</td><td class="ok">FULL</td><td>depends on feature flags</td></tr>
+          <tr><td>.NET XmlDocument</td><td class="ok">FULL</td><td>XmlResolver must be set</td></tr>
+          <tr><td>expat</td><td class="warn">DNS ONLY</td><td>no external entity loading</td></tr>
+          <tr><td>Go encoding/xml</td><td class="no">NONE</td><td>external entities ignored</td></tr>
+        </table>
+      </div>
+      <div class="intel-card wide">
+        <h3>// DEPLOYMENT</h3>
+        <pre class="deploy">LOCAL TARGET   python3 xxe_hunter.py --open
+INTERNET TARGET  point  *.xxe.you.com  +  xxe.you.com  A-record at VPS
+                 python3 xxe_hunter.py --domain xxe.you.com --public-ip &lt;VPS_IP&gt;
+                 (DNS catcher needs UDP/53 + root)</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- detail drawer -->
+<div class="drawer" id="drawer">
+  <div class="drawer-inner">
+    <div class="drawer-head">
+      <span>&#9656; CALLBACK_DETAIL</span>
+      <button class="btn micro" id="drawer-close">&#10005;</button>
+    </div>
+    <pre class="code" id="drawer-body"></pre>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

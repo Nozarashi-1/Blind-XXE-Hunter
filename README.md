@@ -1,44 +1,30 @@
-<div align="center">
-
 # ⬡ Blind XXE Hunter
 
-**Out-of-band (OAST) callback collector for blind XXE testing**
+An out-of-band (OAST) callback collector for **blind XXE** testing — the
+XML-injection counterpart to XSS Hunter / Burp Collaborator / interactsh.
 
-The XML-injection counterpart to XSS Hunter / Burp Collaborator / interactsh — catch DNS & HTTP callbacks, decode exfiltrated data, and forge payloads from a live cyberpunk dashboard.
+When a target's XML parser is vulnerable but the result never appears in the
+response, you make the parser *call back to you* over DNS or HTTP. This tool
+catches those callbacks, decodes any exfiltrated data, and shows everything in
+a live dashboard. It also forges the matching payloads and DTD files for you.
 
-![Python](https://img.shields.io/badge/python-3.9%2B-blue?logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/flask-3.x-000000?logo=flask&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Status](https://img.shields.io/badge/status-active-success)
-
-</div>
-
----
-
-> [!WARNING]
-> **For authorised security testing only.** Use this against your own systems, lab targets, or programs where you have explicit written permission (e.g. a bug-bounty scope). Unauthorised use against systems you don't own is illegal.
+> ⚠️ **For authorised security testing only** — your own systems, lab targets,
+> or programs where you have explicit written permission (e.g. a bug-bounty
+> scope). Unauthorised use against systems you don't own is illegal.
 
 ---
 
-## What is blind XXE?
+## How blind XXE callbacks actually reach you
 
-When a target's XML parser is vulnerable but the result never appears in the HTTP response, you make the parser **call back to you** over DNS or HTTP. Blind XXE Hunter catches those callbacks, decodes any exfiltrated file contents, and shows everything in a real-time dashboard. It also forges the matching XML payloads and DTD files for you — and even builds poisoned Office documents.
+The callback comes **from the target server**, not from your browser. So your
+listener must be reachable *by the target*:
 
-> The callback comes **from the target server**, not from your browser. So your listener has to be reachable *by the target*.
+| Target location | What you need |
+|---|---|
+| Local (Docker / VM / same host) | `localhost` or your LAN IP — works out of the box |
+| On the internet | A **public VPS** + a domain with a wildcard DNS record |
 
-## ✨ Features
-
-- 🛰️ **Dual catcher** — HTTP + DNS out-of-band callback collection
-- 🧬 **9 payload vectors** — basic DTD, file-read, SSRF, parameter-entity, XInclude, SVG, UTF-16, plus DOCX & XLSX
-- 📄 **Office document XXE** — builds valid `.docx` / `.xlsx` files with XXE injected into a chosen OOXML part
-- 🔐 **File wrappers** — `php://filter` base64 / deflate to exfiltrate multi-line & binary files
-- 🤖 **Auto-served DTDs** — per-probe registry serves the exact DTD at `/<probe>.dtd`, no manual hosting
-- 📊 **Live dashboard** — cyberpunk UI with real-time feed, decoded exfil, raw request inspector
-- 🔒 **Private by design** — dashboard binds to localhost; only the catcher is exposed
-- 🪝 **Webhooks** — optional Slack/Discord ping on every hit
-- 💾 **SQLite storage** — callbacks persisted, filterable, exportable
-
-## 🏗️ How it works
+The tool runs three services:
 
 ```
                  ┌─────────────────────────────────────┐
@@ -49,41 +35,38 @@ When a target's XML parser is vulnerable but the result never appears in the HTT
                  └─────────────────────────────────────┘
 ```
 
-The dashboard binds to `127.0.0.1` so your findings stay private even when the catcher is exposed to the internet.
+The dashboard binds to `127.0.0.1` so your findings stay private even when the
+catcher is exposed to the internet.
 
-## 🚀 Installation
+---
+
+## Install
 
 ```bash
-git clone https://github.com/<your-username>/blind-xxe-hunter.git
 cd blind-xxe-hunter
 pip install -r requirements.txt        # flask + dnslib
 ```
 
-> Python 3.9+. `dnslib` is only needed for the DNS catcher; HTTP-only mode runs without it.
+(Python 3.9+. `dnslib` is only needed for the DNS catcher; HTTP-only mode runs
+without it.)
 
-## 📖 Usage
+## Run
 
-### Local target (Docker / VM / same host)
+### Local target
 
 ```bash
 python3 xxe_hunter.py --open
 ```
 
-| Service | URL |
-|---|---|
-| Dashboard | `http://127.0.0.1:8000` |
-| Catcher | `http://localhost:8888` |
+Dashboard → `http://127.0.0.1:8000`
+Catcher   → `http://localhost:8888`
 
 ### Internet target (VPS)
 
-**1. Point DNS at your VPS:**
-
-```
-xxe.example.com.      A     <VPS_IP>
-*.xxe.example.com.    A     <VPS_IP>     # wildcard, for DNS callbacks
-```
-
-**2. Run on the VPS:**
+1. Point DNS at your VPS:
+   - `xxe.example.com.      A     <VPS_IP>`
+   - `*.xxe.example.com.    A     <VPS_IP>`   (wildcard, for DNS callbacks)
+2. Run:
 
 ```bash
 sudo python3 xxe_hunter.py \
@@ -92,7 +75,8 @@ sudo python3 xxe_hunter.py \
      --catcher-port 80
 ```
 
-`sudo` / root is needed to bind UDP/53 and TCP/80. To avoid root, use high ports + iptables:
+`sudo` / root is needed to bind UDP/53 and TCP/80. To avoid running as root,
+use high ports and redirect with iptables:
 
 ```bash
 iptables -t nat -A PREROUTING -p tcp --dport 80 -j REDIRECT --to-port 8888
@@ -101,24 +85,25 @@ python3 xxe_hunter.py --domain xxe.example.com --public-ip <VPS_IP> \
         --catcher-port 8888 --dns-port 5353
 ```
 
-**3. Reach the private dashboard over an SSH tunnel:**
+Keep the dashboard private — reach it over an SSH tunnel:
 
 ```bash
-ssh -L 8000:127.0.0.1:8000 user@<VPS_IP>
-# then open http://127.0.0.1:8000 locally
+ssh -L 8000:127.0.0.1:8000 user@vps
 ```
 
-> Open inbound TCP/80 and UDP/53 in your firewall. **Never** expose port 8000.
+---
 
-## 🧪 Workflow
+## Workflow
 
 1. Open the dashboard → **PAYLOAD_FORGE** tab.
-2. Pick a vector, set a **probe ID** (e.g. `login-form-01`), forge the payload.
-3. Inject the XML into the target (request body, file upload, etc.). Office vectors download a ready file.
-4. The catcher serves the `.dtd` automatically at `/<probe-id>.dtd` — no manual hosting.
-5. Watch the **CALLBACK_FEED** light up. HTTP rows show decoded file contents; click **VIEW** for the full raw request.
+2. Pick a vector, set a **probe ID** (e.g. `probe-001`), forge the payload.
+3. Inject the XML into the target (request body, file upload, etc).
+4. The catcher serves the `.dtd` automatically at `/<probe-id>.dtd` — no manual
+   hosting needed.
+5. Watch the **CALLBACK_FEED** light up. HTTP exfil rows show decoded file
+   contents; click **VIEW** for the full raw request.
 
-## 🧬 Payload vectors
+## Payload vectors
 
 | Vector | Use when |
 |---|---|
@@ -132,52 +117,58 @@ ssh -L 8000:127.0.0.1:8000 user@<VPS_IP>
 | `docx` | Endpoint parses uploaded **Word** files server-side |
 | `xlsx` | Endpoint imports/parses uploaded **Excel** files |
 
-## 🔐 File wrappers
+## File wrappers (exfiltrating multi-line / binary files)
 
-A raw `file://` exfil breaks when the file has newlines (they corrupt the callback URL). Pick a wrapper in the forge:
+A raw `file://` exfil breaks when the file has newlines (they corrupt the
+callback URL). Pick a wrapper in the forge:
 
 | Wrapper | What it does |
 |---|---|
 | `none` | Raw `file://` — fine for single-line files |
-| `php-base64` | `php://filter/convert.base64-encode` — survives multi-line/binary content. **PHP targets only.** |
-| `php-deflate` | adds `zlib.deflate` before base64 — smaller payloads for big files |
+| `php-base64` | `php://filter/convert.base64-encode` — base64-encodes the file so multi-line/binary content survives. **PHP targets only.** Decode the `c=` value you receive. |
+| `php-deflate` | adds `zlib.deflate` before base64 — smaller payloads for big files. gzip-inflate, then base64-decode. |
 
-Decoding a captured `c=` value:
+Example decode of a captured `c=` value:
 
 ```bash
-echo '<captured-base64>' | base64 -d                              # php-base64
-echo '<captured-base64>' | base64 -d | zlib-flate -uncompress     # php-deflate
+echo '<captured-base64>' | base64 -d                 # php-base64
+echo '<captured-base64>' | base64 -d | zlib-flate -uncompress   # php-deflate
 ```
 
-## 📄 Office documents (DOCX / XLSX)
+## Office documents (DOCX / XLSX)
 
-OOXML files are ZIP archives of XML parts; some server-side processors parse them with a vulnerable reader. The `docx` / `xlsx` vectors build a **valid** document with an external-entity DOCTYPE injected into a chosen part (default `word/document.xml` / `xl/workbook.xml`; `[Content_Types].xml` and the worksheet are also selectable). Forging one downloads the file and auto-registers its DTD, so the catcher serves the right thing when the target opens it.
+OOXML files are ZIP archives of XML parts; some server-side processors parse
+those parts with a vulnerable reader. The `docx` / `xlsx` vectors build a
+**valid** document with an external-entity DOCTYPE injected into a chosen part
+(default `word/document.xml` / `xl/workbook.xml`; `[Content_Types].xml` and the
+worksheet are also selectable). Forging one downloads the file and auto-registers
+its DTD, so the catcher serves the right thing when the target opens it.
 
-## 🖥️ Dashboard
+Upload the generated file to the avatar/import/document endpoint and watch the
+feed. The exfil arrives base64-encoded (office vectors default to `php-base64`).
 
-| Tab | What it does |
-|---|---|
-| **CALLBACK_FEED** | Live counters + table of incoming DNS/HTTP/DTD callbacks, filter, raw-request inspector |
-| **PAYLOAD_FORGE** | Pick a vector, set probe ID / target file / wrapper, forge the payload or download an office doc |
-| **INTEL** | Cheatsheet: which vector when, high-value targets, parser support matrix |
+---
 
-## ⚙️ CLI options
+## CLI options
 
 ```
 --config PATH        config file (default config.yaml)
 --domain D           callback domain
 --public-ip IP       IP advertised in DNS answers
---catcher-port N     public HTTP catcher port (default 8888)
---admin-port N       dashboard port (default 8000)
---dns-port N         DNS catcher port (default 53)
+--catcher-port N     public HTTP catcher port
+--admin-port N       dashboard port
+--dns-port N         DNS catcher port
 --no-dns             disable DNS catcher (HTTP-only)
 --token T            require ?token=T on the dashboard
 --open               open the dashboard in a browser
 ```
 
-All options can also be set in `config.yaml`, plus `webhook_url` for a Slack/Discord ping on every hit.
+All of these can also be set in `config.yaml`, plus `webhook_url` to get a
+Slack/Discord ping on every hit.
 
-## 📁 Project structure
+---
+
+## Layout
 
 ```
 blind-xxe-hunter/
@@ -197,23 +188,13 @@ blind-xxe-hunter/
     └── app.js
 ```
 
-## 📝 Notes & limitations
+## Notes & limitations
 
-- Multi-line files break a plain URL exfil — use the `php-base64` wrapper and decode the result.
-- Some parsers (`Go encoding/xml`) ignore external entities entirely; `expat` resolves DNS but not external-entity HTTP fetches. See the **INTEL** tab's parser matrix.
-- Stored callbacks live in `hits.db` (SQLite). Delete it to reset, or use **PURGE** in the UI.
-- DNS-only callbacks require delegating the NS record for your zone to the VPS; HTTP callbacks only need the A / wildcard records.
-
-## 🤝 Contributing
-
-Issues and PRs welcome. New payload vectors, parser quirks, and wrapper techniques are especially appreciated.
-
-## 📜 License
-
-Released under the [MIT License](LICENSE).
-
----
-
-<div align="center">
-<sub>Built for learning and authorised security testing. Hack responsibly.</sub>
-</div>
+- Multi-line files (e.g. full `/etc/passwd`) can break a plain URL exfil — wrap
+  with the PHP `php://filter/convert.base64-encode/...` resource and decode the
+  base64 you receive.
+- Some parsers (Go `encoding/xml`) ignore external entities entirely; `expat`
+  resolves DNS but not external entity HTTP fetches. See the **INTEL** tab's
+  parser matrix.
+- Stored callbacks live in `hits.db` (SQLite). Delete it to reset, or use
+  **PURGE** in the UI.
